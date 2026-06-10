@@ -1,0 +1,9 @@
+{
+  "name": "htmlcraft",
+  "version": "1.0.0",
+  "description": "Clone de Minecraft para navegador",
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080"
+  }
+}
