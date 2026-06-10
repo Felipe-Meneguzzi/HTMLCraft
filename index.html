@@ -99,27 +99,110 @@
     color: #fff; text-shadow: 1px 1px 0 #000; line-height: 1.5;
   }
 
-  /* ===== Inventário criativo ===== */
+  /* ===== Inventário ===== */
   #inventory { background: #00000088; z-index: 8; }
   #inventory .panel {
     background: #c6c6c6; border: 3px solid; padding: 18px;
     border-color: #fff #555 #555 #fff; color: #3a3a3a;
   }
   #inventory h2 { font-size: 16px; margin-bottom: 12px; }
-  #inv-grid {
-    display: grid; grid-template-columns: repeat(8, 52px); gap: 4px;
+  #inv-palette {
+    display: grid; grid-template-columns: repeat(9, 52px); gap: 4px;
+    margin-bottom: 16px; max-height: 290px; overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  #inv-main {
+    display: grid; grid-template-columns: repeat(9, 52px); gap: 4px;
     margin-bottom: 16px;
   }
   .inv-slot {
     width: 52px; height: 52px; background: #8b8b8b;
     border: 2px solid; border-color: #373737 #fff #fff #373737;
     display: flex; align-items: center; justify-content: center; cursor: pointer;
+    position: relative;
   }
   .inv-slot:hover { background: #a8d8a8; }
   .inv-slot canvas { width: 40px; height: 40px; image-rendering: pixelated; }
-  #inventory .hint { font-size: 12px; color: #555; margin-top: 10px; }
+  #inventory .hint { font-size: 12px; color: #555; margin-top: 10px; max-width: 520px; }
   #inv-hotbar { display: flex; gap: 4px; border-top: 2px solid #999; padding-top: 12px; }
   #inv-hotbar .inv-slot.selected { border-color: #2a6 ; background: #a8d8a8; }
+
+  .count {
+    position: absolute; right: 2px; bottom: 0; font-size: 13px; font-weight: bold;
+    color: #fff; text-shadow: 1px 1px 0 #000; pointer-events: none; z-index: 2;
+  }
+
+  /* ===== Crafting ===== */
+  #craft-area { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  #craft-grid { display: grid; gap: 4px; }
+  .craft-arrow { font-size: 30px; color: #555; font-weight: bold; }
+  #craft-result { background: #9b9b8b; }
+
+  /* stack "segurado" pelo mouse */
+  #cursor-stack {
+    position: fixed; z-index: 100; pointer-events: none;
+    width: 40px; height: 40px; transform: translate(-20px, -20px);
+  }
+  #cursor-stack canvas { width: 40px; height: 40px; image-rendering: pixelated; }
+
+  /* barra de progresso de quebra */
+  #break-progress {
+    position: fixed; left: 50%; top: calc(50% + 26px); transform: translateX(-50%);
+    width: 84px; height: 9px; background: #000000aa; border: 1px solid #000;
+  }
+  #break-progress .fill { height: 100%; width: 0%; background: #e8e8e8; }
+
+  #seed-dialog .mode-row { display: flex; gap: 22px; }
+  #seed-dialog .mode-row label { color: #dde; font-size: 14px; cursor: pointer; }
+
+  /* ===== Fornalha ===== */
+  #furnace-area { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+  .furnace-col { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+  #burn-gauge {
+    width: 30px; height: 14px; background: #555;
+    border: 2px solid #373737; overflow: hidden; position: relative;
+  }
+  #burn-fill {
+    position: absolute; bottom: 0; left: 0; width: 100%; height: 0%;
+    background: linear-gradient(#ffd24a, #ff7a1a);
+  }
+  .smelt-arrow {
+    width: 60px; height: 14px; background: #8b8b8b;
+    border: 2px solid #373737; overflow: hidden;
+  }
+  #smelt-fill { height: 100%; width: 0%; background: #fff; }
+
+  /* ===== Vida ===== */
+  #hearts { display: flex; gap: 1px; margin-bottom: 4px; }
+  .heart { font-size: 20px; color: #d62b2b; text-shadow: 1px 1px 0 #000; }
+  .heart.half { color: #e88; }
+  .heart.empty { color: #3a3a3a; }
+
+  #damage-flash {
+    position: fixed; inset: 0; background: #c00; opacity: 0;
+    pointer-events: none; z-index: 6; transition: opacity 0.4s ease-out;
+  }
+  #damage-flash.hit { opacity: 0.4; transition: none; }
+
+  #death { background: #5a0000bb; z-index: 12; gap: 16px; }
+  #death h2 { font-size: 42px; text-shadow: 3px 3px 0 #000; }
+
+  /* ===== Armadura ===== */
+  #armor-area { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  #armor-area .armor-label { font-size: 13px; color: #555; }
+  #armor-slots { display: flex; gap: 4px; }
+
+  #armor-bar { display: flex; gap: 1px; margin-bottom: 2px; }
+  .armor-pip { font-size: 16px; color: #c9c9c9; text-shadow: 1px 1px 0 #000; }
+  .armor-pip.half { color: #777; }
+  .armor-pip.empty { color: #333; }
+
+  /* ===== Tooltip de item ===== */
+  #inv-tooltip {
+    position: fixed; z-index: 102; pointer-events: none;
+    background: #1a0a2eee; color: #fff; border: 1px solid #5a3a8a;
+    padding: 4px 10px; font-size: 14px; white-space: nowrap;
+  }
 
   /* ===== Pause ===== */
   #pause { background: #00000099; z-index: 9; gap: 12px; }
@@ -148,6 +231,11 @@
     <h2>Novo Mundo</h2>
     <label for="seed-input">Seed do mundo (deixe vazio para aleatória):</label>
     <input id="seed-input" type="text" placeholder="ex: 12345 ou minha-seed" autocomplete="off">
+    <label>Modo de jogo:</label>
+    <div class="mode-row">
+      <label><input type="radio" name="gamemode" value="survival" checked> Sobrevivência</label>
+      <label><input type="radio" name="gamemode" value="creative"> Criativo</label>
+    </div>
     <div class="row">
       <button id="seed-cancel">Cancelar</button>
       <button id="seed-start" class="big">Criar Mundo</button>
@@ -158,31 +246,64 @@
 <!-- HUD -->
 <div id="hud" class="overlay" hidden>
   <div id="crosshair"></div>
+  <div id="break-progress" hidden><div class="fill"></div></div>
   <div id="debug-info"></div>
   <div id="item-name"></div>
+  <div id="armor-bar"></div>
+  <div id="hearts"></div>
   <div id="hotbar"></div>
 </div>
+<div id="damage-flash"></div>
 
-<!-- Inventário criativo -->
+<!-- Tela de morte -->
+<div id="death" class="overlay" hidden>
+  <h2>Você morreu!</h2>
+  <button id="btn-respawn" class="big">Renascer no Spawn</button>
+</div>
+
+<!-- Inventário -->
 <div id="inventory" class="overlay" hidden>
   <div class="panel">
-    <h2>Inventário Criativo</h2>
-    <div id="inv-grid"></div>
+    <h2 id="inv-title">Inventário</h2>
+    <div id="craft-area" hidden>
+      <div id="craft-grid"></div>
+      <div class="craft-arrow">→</div>
+      <div id="craft-result" class="inv-slot"></div>
+    </div>
+    <div id="furnace-area" hidden>
+      <div class="furnace-col">
+        <div id="furnace-in" class="inv-slot"></div>
+        <div id="burn-gauge"><div id="burn-fill"></div></div>
+        <div id="furnace-fuel" class="inv-slot"></div>
+      </div>
+      <div class="smelt-arrow"><div id="smelt-fill"></div></div>
+      <div id="furnace-out" class="inv-slot"></div>
+    </div>
+    <div id="inv-palette" hidden></div>
+    <div id="armor-area">
+      <span class="armor-label">Armadura:</span>
+      <div id="armor-slots"></div>
+    </div>
+    <div id="inv-main" hidden></div>
     <div id="inv-hotbar"></div>
-    <div class="hint">Clique em um bloco para colocá-lo no slot selecionado da hotbar (1–9 ou clique no slot).</div>
+    <div class="hint" id="inv-hint"></div>
   </div>
 </div>
+<div id="cursor-stack" hidden></div>
+<div id="inv-tooltip" hidden></div>
 
 <!-- Menu de pausa -->
 <div id="pause" class="overlay" hidden>
   <h2>Jogo Pausado</h2>
   <button id="btn-resume" class="big">Voltar ao Jogo</button>
+  <button id="btn-mode" class="big"></button>
   <button id="btn-save-quit" class="big">Salvar e Sair para o Menu</button>
   <div class="controls">
     <b>Controles:</b><br>
     WASD — mover · Espaço — pular / subir · Shift — descer (voo)<br>
-    F — alternar voo · E — inventário · 1–9 / scroll — hotbar<br>
-    Botão esquerdo — quebrar · Botão direito — colocar bloco
+    F — alternar voo (criativo) · E — inventário · 1–9 / scroll — hotbar<br>
+    Botão esquerdo — quebrar (segure no sobrevivência) · Botão direito — colocar<br>
+    Clique direito na Mesa de Trabalho — abre o craft 3×3
   </div>
 </div>
 

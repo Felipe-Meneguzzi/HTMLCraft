@@ -26,6 +26,7 @@ export class World {
     this.seed = hashSeed(seedString);
     this.chunks = new Map();          // "cx,cz" -> Chunk
     this.edits = new Map();           // "x,y,z" -> id (diferenças vs. terreno gerado)
+    this.furnaces = new Map();        // "x,y,z" -> estado da fornalha (items, burn...)
 
     // Camadas de ruído independentes (offsets derivados da seed)
     this.heightNoise = new ValueNoise2D(this.seed ^ 0x9E3779B9); // relevo base

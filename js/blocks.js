@@ -22,6 +22,9 @@ export class Block {
    *  transparent — deixa ver através (vidro, água, folhas)?
    *  opacity     — 1 = opaco; < 1 usa material transparente
    *  inCreative  — aparece no inventário criativo?
+   *  hardness    — segundos para quebrar com a mão (Infinity = inquebrável)
+   *  tool        — 'pickaxe' | 'axe' | 'shovel' | null (ferramenta que acelera)
+   *  drops       — itens dropados ao quebrar: [[itemId, count], ...]
    */
   constructor(opts) {
     this.id = opts.id;
@@ -34,6 +37,9 @@ export class Block {
     this.opacity = opts.opacity ?? 1;
     this.inCreative = opts.inCreative !== false;
     this.noiseAmount = opts.noiseAmount ?? 18; // variação de brilho por pixel
+    this.hardness = opts.hardness ?? 1;
+    this.tool = opts.tool ?? null;
+    this.drops = opts.drops !== undefined ? opts.drops : [[this.id, 1]];
   }
 
   colorFor(face) {
@@ -215,6 +221,48 @@ export class WaterBlock extends Block {
   }
 }
 
+export class CraftingTableBlock extends Block {
+  paintFace(ctx, px, py, face, rng) {
+    this.paintNoisyBase(ctx, px, py, this.colorFor(face), rng, 8);
+    if (face === FACE.TOP) {
+      // tampo com grade de trabalho
+      ctx.strokeStyle = 'rgba(80,58,30,0.9)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 1.5, py + 1.5, TILE - 3, TILE - 3);
+      ctx.beginPath();
+      ctx.moveTo(px + 8, py + 2); ctx.lineTo(px + 8, py + 14);
+      ctx.moveTo(px + 2, py + 8); ctx.lineTo(px + 14, py + 8);
+      ctx.stroke();
+    } else if (face === FACE.SIDE) {
+      // lateral com "bancada": faixa superior escura e ferramentas estilizadas
+      ctx.fillStyle = 'rgba(80,58,30,0.85)';
+      ctx.fillRect(px, py, TILE, 2);
+      ctx.fillStyle = 'rgb(60,44,24)';
+      ctx.fillRect(px + 3, py + 5, 4, 5);   // serra
+      ctx.fillRect(px + 9, py + 5, 4, 5);   // martelo
+      ctx.fillStyle = 'rgb(190,190,190)';
+      ctx.fillRect(px + 4, py + 6, 2, 3);
+      ctx.fillRect(px + 10, py + 6, 2, 3);
+    }
+  }
+}
+
+export class FurnaceBlock extends Block {
+  paintFace(ctx, px, py, face, rng) {
+    this.paintNoisyBase(ctx, px, py, [110, 110, 110], rng, 12);
+    if (face === FACE.SIDE) {
+      ctx.fillStyle = 'rgb(70,70,70)';
+      ctx.fillRect(px, py, TILE, 2);
+      ctx.fillStyle = 'rgb(35,35,35)';
+      ctx.fillRect(px + 4, py + 8, 8, 7);   // boca
+      ctx.fillStyle = 'rgb(255,140,30)';
+      ctx.fillRect(px + 5, py + 12, 6, 3);  // brasas
+      ctx.fillStyle = 'rgb(255,210,90)';
+      ctx.fillRect(px + 7, py + 12, 2, 2);
+    }
+  }
+}
+
 export class SandstoneBlock extends Block {
   paintFace(ctx, px, py, face, rng) {
     this.paintNoisyBase(ctx, px, py, this.colorFor(face), rng, 8);
@@ -257,34 +305,37 @@ export const ID = {
   PLANKS: 7, SAND: 8, GRAVEL: 9, GLASS: 10, BRICK: 11, BEDROCK: 12,
   WATER: 13, SNOW: 14, COAL_ORE: 15, IRON_ORE: 16, GOLD_ORE: 17,
   DIAMOND_ORE: 18, OBSIDIAN: 19, SANDSTONE: 20, WOOL_WHITE: 21,
-  WOOL_RED: 22, WOOL_BLUE: 23, GLOWSTONE: 24,
+  WOOL_RED: 22, WOOL_BLUE: 23, GLOWSTONE: 24, CRAFTING_TABLE: 25,
+  FURNACE: 26,
 };
 
 registry.register(new Block({ id: ID.AIR, name: 'Ar', solid: false, transparent: true, inCreative: false }));
-registry.register(new GrassBlock({ id: ID.GRASS, name: 'Grama', topColor: [95, 159, 53], color: [134, 96, 67], bottomColor: [134, 96, 67] }));
-registry.register(new Block({ id: ID.DIRT, name: 'Terra', color: [134, 96, 67] }));
-registry.register(new Block({ id: ID.STONE, name: 'Pedra Lisa', color: [125, 125, 125], noiseAmount: 10 }));
-registry.register(new CobbleBlock({ id: ID.COBBLE, name: 'Pedregulho', color: [110, 110, 110] }));
-registry.register(new LogBlock({ id: ID.LOG, name: 'Madeira (Tronco)', color: [102, 81, 50] }));
-registry.register(new LeavesBlock({ id: ID.LEAVES, name: 'Folhas', color: [58, 95, 36], transparent: true }));
-registry.register(new PlanksBlock({ id: ID.PLANKS, name: 'Tábuas de Madeira', color: [157, 128, 79] }));
-registry.register(new Block({ id: ID.SAND, name: 'Areia', color: [219, 207, 163], noiseAmount: 12 }));
-registry.register(new Block({ id: ID.GRAVEL, name: 'Cascalho', color: [127, 124, 122], noiseAmount: 30 }));
-registry.register(new GlassBlock({ id: ID.GLASS, name: 'Vidro', color: [220, 240, 245], transparent: true, opacity: 0.45 }));
-registry.register(new BrickBlock({ id: ID.BRICK, name: 'Tijolos', color: [150, 84, 66] }));
-registry.register(new Block({ id: ID.BEDROCK, name: 'Rocha-Matriz', color: [60, 60, 60], noiseAmount: 35 }));
-registry.register(new WaterBlock({ id: ID.WATER, name: 'Água', color: [47, 87, 190], solid: false, transparent: true, opacity: 0.7 }));
-registry.register(new Block({ id: ID.SNOW, name: 'Neve', color: [245, 250, 250], noiseAmount: 6 }));
-registry.register(new OreBlock({ id: ID.COAL_ORE, name: 'Minério de Carvão', oreColor: [40, 40, 40] }));
-registry.register(new OreBlock({ id: ID.IRON_ORE, name: 'Minério de Ferro', oreColor: [216, 175, 147] }));
-registry.register(new OreBlock({ id: ID.GOLD_ORE, name: 'Minério de Ouro', oreColor: [250, 220, 80] }));
-registry.register(new OreBlock({ id: ID.DIAMOND_ORE, name: 'Minério de Diamante', oreColor: [90, 230, 220] }));
-registry.register(new Block({ id: ID.OBSIDIAN, name: 'Obsidiana', color: [25, 18, 38], noiseAmount: 14 }));
-registry.register(new SandstoneBlock({ id: ID.SANDSTONE, name: 'Arenito', color: [212, 200, 150], topColor: [222, 210, 160] }));
-registry.register(new Block({ id: ID.WOOL_WHITE, name: 'Lã Branca', color: [235, 235, 235], noiseAmount: 10 }));
-registry.register(new Block({ id: ID.WOOL_RED, name: 'Lã Vermelha', color: [180, 52, 52], noiseAmount: 10 }));
-registry.register(new Block({ id: ID.WOOL_BLUE, name: 'Lã Azul', color: [60, 80, 180], noiseAmount: 10 }));
-registry.register(new Block({ id: ID.GLOWSTONE, name: 'Pedra Luminosa', color: [255, 220, 120], noiseAmount: 40 }));
+registry.register(new GrassBlock({ id: ID.GRASS, name: 'Grama', topColor: [95, 159, 53], color: [134, 96, 67], bottomColor: [134, 96, 67], hardness: 0.9, tool: 'shovel', drops: [[ID.DIRT, 1]] }));
+registry.register(new Block({ id: ID.DIRT, name: 'Terra', color: [134, 96, 67], hardness: 0.75, tool: 'shovel' }));
+registry.register(new Block({ id: ID.STONE, name: 'Pedra Lisa', color: [125, 125, 125], noiseAmount: 10, hardness: 7.5, tool: 'pickaxe', drops: [[ID.COBBLE, 1]] }));
+registry.register(new CobbleBlock({ id: ID.COBBLE, name: 'Pedregulho', color: [110, 110, 110], hardness: 7.5, tool: 'pickaxe' }));
+registry.register(new LogBlock({ id: ID.LOG, name: 'Madeira (Tronco)', color: [102, 81, 50], hardness: 3, tool: 'axe' }));
+registry.register(new LeavesBlock({ id: ID.LEAVES, name: 'Folhas', color: [58, 95, 36], transparent: true, hardness: 0.3, drops: [] }));
+registry.register(new PlanksBlock({ id: ID.PLANKS, name: 'Tábuas de Madeira', color: [157, 128, 79], hardness: 3, tool: 'axe' }));
+registry.register(new Block({ id: ID.SAND, name: 'Areia', color: [219, 207, 163], noiseAmount: 12, hardness: 0.75, tool: 'shovel' }));
+registry.register(new Block({ id: ID.GRAVEL, name: 'Cascalho', color: [127, 124, 122], noiseAmount: 30, hardness: 0.9, tool: 'shovel' }));
+registry.register(new GlassBlock({ id: ID.GLASS, name: 'Vidro', color: [220, 240, 245], transparent: true, opacity: 0.45, hardness: 0.5, drops: [] }));
+registry.register(new BrickBlock({ id: ID.BRICK, name: 'Tijolos', color: [150, 84, 66], hardness: 7.5, tool: 'pickaxe' }));
+registry.register(new Block({ id: ID.BEDROCK, name: 'Rocha-Matriz', color: [60, 60, 60], noiseAmount: 35, hardness: Infinity, drops: [] }));
+registry.register(new WaterBlock({ id: ID.WATER, name: 'Água', color: [47, 87, 190], solid: false, transparent: true, opacity: 0.7, hardness: Infinity, drops: [] }));
+registry.register(new Block({ id: ID.SNOW, name: 'Neve', color: [245, 250, 250], noiseAmount: 6, hardness: 0.3, tool: 'shovel' }));
+registry.register(new OreBlock({ id: ID.COAL_ORE, name: 'Minério de Carvão', oreColor: [40, 40, 40], hardness: 15, tool: 'pickaxe' }));
+registry.register(new OreBlock({ id: ID.IRON_ORE, name: 'Minério de Ferro', oreColor: [216, 175, 147], hardness: 15, tool: 'pickaxe' }));
+registry.register(new OreBlock({ id: ID.GOLD_ORE, name: 'Minério de Ouro', oreColor: [250, 220, 80], hardness: 15, tool: 'pickaxe' }));
+registry.register(new OreBlock({ id: ID.DIAMOND_ORE, name: 'Minério de Diamante', oreColor: [90, 230, 220], hardness: 15, tool: 'pickaxe' }));
+registry.register(new Block({ id: ID.OBSIDIAN, name: 'Obsidiana', color: [25, 18, 38], noiseAmount: 14, hardness: 50, tool: 'pickaxe' }));
+registry.register(new SandstoneBlock({ id: ID.SANDSTONE, name: 'Arenito', color: [212, 200, 150], topColor: [222, 210, 160], hardness: 4, tool: 'pickaxe' }));
+registry.register(new Block({ id: ID.WOOL_WHITE, name: 'Lã Branca', color: [235, 235, 235], noiseAmount: 10, hardness: 1.2 }));
+registry.register(new Block({ id: ID.WOOL_RED, name: 'Lã Vermelha', color: [180, 52, 52], noiseAmount: 10, hardness: 1.2 }));
+registry.register(new Block({ id: ID.WOOL_BLUE, name: 'Lã Azul', color: [60, 80, 180], noiseAmount: 10, hardness: 1.2 }));
+registry.register(new Block({ id: ID.GLOWSTONE, name: 'Pedra Luminosa', color: [255, 220, 120], noiseAmount: 40, hardness: 0.5 }));
+registry.register(new CraftingTableBlock({ id: ID.CRAFTING_TABLE, name: 'Mesa de Trabalho', color: [157, 128, 79], topColor: [170, 140, 88], hardness: 3, tool: 'axe' }));
+registry.register(new FurnaceBlock({ id: ID.FURNACE, name: 'Fornalha', color: [110, 110, 110], hardness: 3.5, tool: 'pickaxe' }));
 
 // ---------------------------------------------------------------------------
 // Atlas de texturas — cada bloco ocupa uma linha; colunas = topo, lado, base.

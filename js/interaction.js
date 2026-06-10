@@ -1,6 +1,8 @@
 // Quebrar e colocar blocos via raycast de voxels (algoritmo DDA).
+// No criativo a quebra é instantânea; no sobrevivência é progressiva,
+// com tempo proporcional à dureza do bloco e à ferramenta em mãos.
 
-import { AIR, ID } from './blocks.js';
+import { AIR, ID, registry } from './blocks.js';
 
 const REACH = 6; // alcance em blocos
 
@@ -52,29 +54,66 @@ export class Interaction {
     this.world = world;
     this.player = player;
     this.renderer = chunkRenderer;
+    this.breaking = null; // { x, y, z, progress } — quebra em andamento
   }
 
   target() {
     return raycast(this.world, this.player.eye, this.player.lookDir());
   }
 
-  breakBlock() {
+  // Quebra instantânea (criativo). Retorna { id, x, y, z } ou null.
+  breakInstant() {
     const hit = this.target();
-    if (!hit) return;
+    if (!hit) return null;
+    const id = this.world.getBlock(hit.x, hit.y, hit.z);
     this.world.setBlock(hit.x, hit.y, hit.z, AIR);
     this.renderer.rebuildAt(hit.x, hit.z);
+    return { id, x: hit.x, y: hit.y, z: hit.z };
   }
 
-  placeBlock(blockId) {
-    if (!blockId || blockId === AIR) return;
+  // Quebra progressiva (sobrevivência). Chamar a cada frame com o botão
+  // pressionado; speedFor(block) → multiplicador da ferramenta em mãos.
+  // Retorna { id, x, y, z } quando o bloco quebra; null enquanto progride.
+  updateBreaking(dt, speedFor) {
     const hit = this.target();
-    if (!hit) return;
+    if (!hit) { this.breaking = null; return null; }
+
+    const id = this.world.getBlock(hit.x, hit.y, hit.z);
+    const block = registry.get(id);
+    if (!block || block.hardness === Infinity) { this.breaking = null; return null; }
+
+    // mirou em outro bloco → recomeça o progresso
+    if (!this.breaking || this.breaking.x !== hit.x || this.breaking.y !== hit.y || this.breaking.z !== hit.z) {
+      this.breaking = { x: hit.x, y: hit.y, z: hit.z, progress: 0 };
+    }
+
+    const time = Math.max(0.05, block.hardness / speedFor(block));
+    this.breaking.progress += dt / time;
+
+    if (this.breaking.progress >= 1) {
+      this.world.setBlock(hit.x, hit.y, hit.z, AIR);
+      this.renderer.rebuildAt(hit.x, hit.z);
+      this.breaking = null;
+      return { id, x: hit.x, y: hit.y, z: hit.z };
+    }
+    return null;
+  }
+
+  stopBreaking() { this.breaking = null; }
+
+  // Coloca um bloco na face mirada. Retorna true se colocou.
+  placeBlock(blockId) {
+    if (!blockId || blockId === AIR) return false;
+    const hit = this.target();
+    if (!hit) return false;
     const px = hit.x + hit.face.x;
     const py = hit.y + hit.face.y;
     const pz = hit.z + hit.face.z;
-    if (this.world.getBlock(px, py, pz) !== AIR && this.world.getBlock(px, py, pz) !== ID.WATER) return;
-    if (this.player.intersectsBlock(px, py, pz)) return; // não colocar dentro de si
+    const current = this.world.getBlock(px, py, pz);
+    if (current !== AIR && current !== ID.WATER) return false;
+    if (this.player.intersectsBlock(px, py, pz)) return false; // não colocar dentro de si
     this.world.setBlock(px, py, pz, blockId);
     this.renderer.rebuildAt(px, pz);
+    return true;
   }
 }

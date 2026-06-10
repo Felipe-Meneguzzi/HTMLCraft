@@ -1,6 +1,7 @@
-// Jogador em primeira pessoa: pointer lock, andar com gravidade/colisão e voo.
+// Jogador em primeira pessoa: pointer lock, andar com gravidade/colisão, voo,
+// vida, dano de queda e knockback.
 
-import { registry } from './blocks.js';
+import { registry, ID } from './blocks.js';
 
 const PLAYER_WIDTH = 0.6;
 const PLAYER_HEIGHT = 1.8;
@@ -22,6 +23,16 @@ export class Player {
     this.flying = true;
     this.onGround = false;
     this.keys = new Set();
+
+    // combate / vida
+    this.maxHealth = 20;
+    this.health = 20;
+    this.invulnerable = true;   // true no criativo (main.js controla)
+    this.hurtCooldown = 0;      // janela de invencibilidade pós-dano
+    this.timeSinceDamage = 99;
+    this.regenTimer = 0;
+    this.fallDist = 0;
+    this.kb = { x: 0, z: 0 };   // knockback decaindo
   }
 
   get eye() {
@@ -52,6 +63,19 @@ export class Player {
 
   solidAt(x, y, z) {
     return registry.isSolid(this.world.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)));
+  }
+
+  inWater() {
+    return this.world.getBlock(
+      Math.floor(this.pos.x), Math.floor(this.pos.y + 0.2), Math.floor(this.pos.z)
+    ) === ID.WATER;
+  }
+
+  takeDamage(dmg) {
+    if (this.invulnerable || this.hurtCooldown > 0 || this.health <= 0) return;
+    this.health = Math.max(0, this.health - dmg);
+    this.hurtCooldown = 0.5;
+    this.timeSinceDamage = 0;
   }
 
   // O AABB do jogador colide com algum bloco sólido?
@@ -89,9 +113,12 @@ export class Player {
 
     const sin = Math.sin(this.yaw), cos = Math.cos(this.yaw);
     const speed = this.flying ? FLY_SPEED : WALK_SPEED;
-    // rotaciona (mx, mz) do espaço local da câmera para o mundo
-    this.vel.x = (mx * cos + mz * sin) * speed;
-    this.vel.z = (mz * cos - mx * sin) * speed;
+    // rotaciona (mx, mz) do espaço local da câmera para o mundo + knockback
+    this.vel.x = (mx * cos + mz * sin) * speed + this.kb.x;
+    this.vel.z = (mz * cos - mx * sin) * speed + this.kb.z;
+    const decay = Math.max(0, 1 - 6 * dt);
+    this.kb.x *= decay;
+    this.kb.z *= decay;
 
     if (this.flying) {
       this.vel.y = 0;
@@ -110,11 +137,36 @@ export class Player {
     this.moveAxis('y', this.vel.y * dt);
     this.moveAxis('z', this.vel.z * dt);
 
+    // dano de queda: acumula enquanto cai; aplica ao pousar (água zera)
+    if (this.flying || this.inWater()) {
+      this.fallDist = 0;
+    } else if (this.onGround) {
+      const dmg = Math.floor(this.fallDist - 3.2);
+      if (dmg > 0) this.takeDamage(dmg);
+      this.fallDist = 0;
+    } else if (this.vel.y < 0) {
+      this.fallDist += -this.vel.y * dt;
+    }
+
+    // vida: cooldown de dano e regeneração lenta
+    this.hurtCooldown = Math.max(0, this.hurtCooldown - dt);
+    this.timeSinceDamage += dt;
+    if (this.health > 0 && this.health < this.maxHealth && this.timeSinceDamage > 5) {
+      this.regenTimer += dt;
+      if (this.regenTimer >= 4) {
+        this.regenTimer = 0;
+        this.health = Math.min(this.maxHealth, this.health + 1);
+      }
+    } else {
+      this.regenTimer = 0;
+    }
+
     // segurança: caiu para fora do mundo → volta ao spawn
     if (this.pos.y < -20) {
       const s = this.world.spawnPoint();
       this.pos = { ...s };
       this.vel = { x: 0, y: 0, z: 0 };
+      this.fallDist = 0;
     }
   }
 
