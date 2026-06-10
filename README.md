@@ -21,7 +21,8 @@ npm start          # ou: python3 -m http.server 8080
 | Sistema | Estado |
 |---|---|
 | Terreno procedural por seed (montanhas, planícies, lagos, árvores, minérios) | ✅ |
-| 26 blocos com texturas procedurais | ✅ |
+| Bioma de deserto (areia/arenito, sem árvores, ~15% do mundo) | ✅ |
+| 29 blocos com texturas procedurais | ✅ |
 | Criativo (voo, paleta infinita) e Sobrevivência | ✅ |
 | Quebra progressiva por dureza + ferramentas (madeira→diamante) | ✅ |
 | Inventário com stacks de 64, craft 2×2 e mesa de trabalho 3×3 | ✅ |
@@ -32,6 +33,9 @@ npm start          # ou: python3 -m http.server 8080
 | Armaduras (couro/ferro/ouro/diamante × 4 peças) com redução de dano | ✅ |
 | Mão em primeira pessoa com item 3D, soco animado e balanço ao andar | ✅ |
 | Comidas curam (clique direito); assar na fornalha cura mais | ✅ |
+| Pederneira e Ferro acende fogo (queima jogador e mobs) | ✅ |
+| Cama craftável (3 lãs + 3 tábuas) pula a noite | ✅ |
+| Limite de stack por item (ferramentas/espadas/armaduras = 1) | ✅ |
 | Ovos de spawn no criativo | ✅ |
 | Paleta criativa dinâmica (todo bloco/item registrado aparece) + tooltip | ✅ |
 | 3 slots de save em localStorage com migração de versão | ✅ |
@@ -182,6 +186,10 @@ registry.register(new Block({
 }));
 ```
 
+Drops probabilísticos: sobrescreva `rollDrops()` no fim de `items.js`
+(padrão do cascalho → 10% sílex), nunca em `blocks.js`, para não criar
+import circular com `ITEM_ID`.
+
 Pronto: ele já aparece na paleta do criativo, ganha textura (cor base +
 ruído), entra no atlas, colide, quebra e salva. **Nada mais é necessário.**
 
@@ -211,6 +219,7 @@ reg(new Item({
   // egg: 'zombie',                     → ovo de spawn
   // armor: 'chest', defense: 6,        → peça de armadura
   // food: 8,                           → comida (PV ao comer; tooltip mostra ♥)
+  // stack: 1,                          → limite por slot (default 64)
   // inCreative: false,                 → esconde da paleta (default: aparece)
 }));
 ```
@@ -294,6 +303,10 @@ Tudo em `world.js`:
 - **Relevo**: `terrainHeight` — três camadas de ruído (base, máscara
   continental, picos). Ajuste os limiares da máscara (`> 0.62` montanha,
   `< 0.34` depressão) e amplitudes.
+- **Biomas**: padrão do deserto — ruído próprio (`isDesert`) decide o bioma
+  por coluna; `generateChunk` troca as camadas de superfície e `plantTrees`
+  pula a vegetação. Calibre limiar/escala medindo a % média em várias seeds
+  (a variância entre seeds é grande).
 - **Camadas/minérios**: `generateChunk` / `oreAt` (chances por profundidade).
 - **Estruturas**: siga o padrão de `plantTrees` — decisão via
   `hash2(wx, wz, seed)` e estrutura contida no chunk (tronco plantado a ≥2

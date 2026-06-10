@@ -48,6 +48,12 @@ export class Block {
     return this.color;
   }
 
+  // Drops ao quebrar — sobrescrever para drops probabilísticos
+  // (ex.: cascalho → sílex em items.js).
+  rollDrops() {
+    return this.drops;
+  }
+
   // Desenha a textura de uma face no contexto 2D, na posição (px, py).
   // rng é determinístico por (bloco, face) — texturas idênticas a cada load.
   paintFace(ctx, px, py, face, rng) {
@@ -263,6 +269,41 @@ export class FurnaceBlock extends Block {
   }
 }
 
+export class FireBlock extends Block {
+  paintFace(ctx, px, py, face, rng) {
+    // chamas em colunas de altura aleatória sobre fundo transparente (cutout)
+    ctx.clearRect(px, py, TILE, TILE);
+    for (let x = 0; x < TILE; x++) {
+      const h = 5 + Math.floor(rng() * 10);
+      for (let y = 0; y < h; y++) {
+        if (rng() > 0.85) continue;
+        ctx.fillStyle = y > h - 3
+          ? 'rgb(255,220,90)'
+          : (rng() < 0.25 ? 'rgb(255,90,20)' : 'rgb(255,140,30)');
+        ctx.fillRect(px + x, py + TILE - 1 - y, 1, 1);
+      }
+    }
+  }
+}
+
+export class BedBlock extends Block {
+  paintFace(ctx, px, py, face, rng) {
+    if (face === FACE.TOP) {
+      this.paintNoisyBase(ctx, px, py, [170, 45, 45], rng, 8);   // cobertor
+      ctx.fillStyle = 'rgb(235,235,235)';                        // travesseiro
+      ctx.fillRect(px + 2, py + 1, 12, 4);
+      ctx.fillStyle = 'rgba(110,25,25,0.85)';                    // dobra
+      ctx.fillRect(px, py + 6, TILE, 1);
+    } else if (face === FACE.BOTTOM) {
+      this.paintNoisyBase(ctx, px, py, [157, 128, 79], rng, 8);  // base de madeira
+    } else {
+      this.paintNoisyBase(ctx, px, py, [170, 45, 45], rng, 8);
+      ctx.fillStyle = 'rgb(120,90,55)';                          // estrutura
+      ctx.fillRect(px, py + 11, TILE, 5);
+    }
+  }
+}
+
 export class SandstoneBlock extends Block {
   paintFace(ctx, px, py, face, rng) {
     this.paintNoisyBase(ctx, px, py, this.colorFor(face), rng, 8);
@@ -306,7 +347,7 @@ export const ID = {
   WATER: 13, SNOW: 14, COAL_ORE: 15, IRON_ORE: 16, GOLD_ORE: 17,
   DIAMOND_ORE: 18, OBSIDIAN: 19, SANDSTONE: 20, WOOL_WHITE: 21,
   WOOL_RED: 22, WOOL_BLUE: 23, GLOWSTONE: 24, CRAFTING_TABLE: 25,
-  FURNACE: 26,
+  FURNACE: 26, FIRE: 27, BED: 28,
 };
 
 registry.register(new Block({ id: ID.AIR, name: 'Ar', solid: false, transparent: true, inCreative: false }));
@@ -336,6 +377,8 @@ registry.register(new Block({ id: ID.WOOL_BLUE, name: 'Lã Azul', color: [60, 80
 registry.register(new Block({ id: ID.GLOWSTONE, name: 'Pedra Luminosa', color: [255, 220, 120], noiseAmount: 40, hardness: 0.5 }));
 registry.register(new CraftingTableBlock({ id: ID.CRAFTING_TABLE, name: 'Mesa de Trabalho', color: [157, 128, 79], topColor: [170, 140, 88], hardness: 3, tool: 'axe' }));
 registry.register(new FurnaceBlock({ id: ID.FURNACE, name: 'Fornalha', color: [110, 110, 110], hardness: 3.5, tool: 'pickaxe' }));
+registry.register(new FireBlock({ id: ID.FIRE, name: 'Fogo', color: [255, 140, 30], solid: false, transparent: true, hardness: 0.05, drops: [], inCreative: false }));
+registry.register(new BedBlock({ id: ID.BED, name: 'Cama', color: [170, 45, 45], hardness: 0.6, tool: 'axe' }));
 
 // ---------------------------------------------------------------------------
 // Atlas de texturas — cada bloco ocupa uma linha; colunas = topo, lado, base.

@@ -4,7 +4,7 @@
 
 import { registry, buildAtlas, TILE, FACE, ID } from './blocks.js';
 import {
-  itemRegistry, getItemName, STACK_MAX, addToSlots, matchRecipe, isBlockId,
+  itemRegistry, getItemName, STACK_MAX, stackMax, addToSlots, matchRecipe, isBlockId,
   creativeItems, SMELT_TIME, ARMOR_TYPES, ARMOR_LABELS, ARMOR_PAINTERS,
 } from './items.js';
 
@@ -278,8 +278,10 @@ export class Inventory {
       slot.appendChild(this.makeIcon(entry.id));
       slot.addEventListener('mousedown', (e) => {
         e.preventDefault();
-        // pega um stack infinito (64); com algo na mão, descarta (estilo MC)
-        this.cursor = this.cursor ? null : { id: entry.id, count: e.button === 2 ? 1 : 64 };
+        // pega um stack cheio (limite do item); com algo na mão, descarta
+        this.cursor = this.cursor
+          ? null
+          : { id: entry.id, count: e.button === 2 ? 1 : stackMax(entry.id) };
         this.renderAll();
       });
       this.el.palette.appendChild(slot);
@@ -318,9 +320,12 @@ export class Inventory {
       } else if (!s) {
         arr[idx] = c; this.cursor = null;
       } else if (s.id === c.id) {
-        const mv = Math.min(STACK_MAX - s.count, c.count);
-        s.count += mv; c.count -= mv;
-        if (c.count <= 0) this.cursor = null;
+        const mv = Math.min(stackMax(s.id) - s.count, c.count);
+        if (mv <= 0) { arr[idx] = c; this.cursor = s; } // cheio: troca
+        else {
+          s.count += mv; c.count -= mv;
+          if (c.count <= 0) this.cursor = null;
+        }
       } else {
         arr[idx] = c; this.cursor = s;
       }
@@ -333,7 +338,7 @@ export class Inventory {
       } else if (c && !s) {
         arr[idx] = { id: c.id, count: 1 };
         if (--c.count <= 0) this.cursor = null;
-      } else if (c && s && s.id === c.id && s.count < STACK_MAX) {
+      } else if (c && s && s.id === c.id && s.count < stackMax(s.id)) {
         s.count++;
         if (--c.count <= 0) this.cursor = null;
       }
@@ -349,7 +354,7 @@ export class Inventory {
       this.cursor = { ...s };
       this.furnace.items[2] = null;
     } else if (this.cursor.id === s.id) {
-      const mv = Math.min(STACK_MAX - this.cursor.count, s.count);
+      const mv = Math.min(stackMax(s.id) - this.cursor.count, s.count);
       this.cursor.count += mv;
       s.count -= mv;
       if (s.count <= 0) this.furnace.items[2] = null;
@@ -361,7 +366,7 @@ export class Inventory {
     const recipe = matchRecipe(this.craft);
     if (!recipe) return;
     const [rid, rcount] = recipe.result;
-    if (this.cursor && (this.cursor.id !== rid || this.cursor.count + rcount > STACK_MAX)) return;
+    if (this.cursor && (this.cursor.id !== rid || this.cursor.count + rcount > stackMax(rid))) return;
     for (let i = 0; i < 9; i++) {
       const s = this.craft[i];
       if (s && --s.count <= 0) this.craft[i] = null;

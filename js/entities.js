@@ -33,6 +33,7 @@ export class Mob {
     this.onGround = false;
     this.hurtTime = 0;
     this.attackCooldown = 0;
+    this.fireTick = 0;
     this.aiTimer = 0;
     this.walking = false;
     this.moving = false;
@@ -143,6 +144,15 @@ export class Mob {
 
     this.moving = this.walking;
     if (this.moving) this.animPhase += dt * this.spec.speed * 4;
+
+    // fogo queima quem fica parado em cima
+    this.fireTick += dt;
+    if (this.fireTick > 0.8) {
+      this.fireTick = 0;
+      const at = this.world.getBlock(
+        Math.floor(this.pos.x), Math.floor(this.pos.y + 0.2), Math.floor(this.pos.z));
+      if (at === ID.FIRE) this.takeDamage(1);
+    }
 
     if (this.pos.y < -10) this.dead = true;
     return attacked;

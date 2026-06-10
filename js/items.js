@@ -15,7 +15,7 @@ export const ITEM_ID = {
   DIAMOND_PICKAXE: 117, DIAMOND_AXE: 118, DIAMOND_SHOVEL: 119,
   WOODEN_SWORD: 120, STONE_SWORD: 121, IRON_SWORD: 122, GOLD_SWORD: 123, DIAMOND_SWORD: 124,
   PORKCHOP: 125, BEEF: 126, LEATHER: 127, FEATHER: 128, ROTTEN_FLESH: 129, STRING: 130,
-  COOKED_PORKCHOP: 131, COOKED_BEEF: 132,
+  COOKED_PORKCHOP: 131, COOKED_BEEF: 132, FLINT: 133, FLINT_AND_STEEL: 134,
   EGG_PIG: 140, EGG_COW: 141, EGG_SHEEP: 142, EGG_CHICKEN: 143, EGG_ZOMBIE: 144, EGG_SPIDER: 145,
   LEATHER_HELMET: 150, LEATHER_CHESTPLATE: 151, LEATHER_LEGGINGS: 152, LEATHER_BOOTS: 153,
   IRON_HELMET: 154, IRON_CHESTPLATE: 155, IRON_LEGGINGS: 156, IRON_BOOTS: 157,
@@ -39,11 +39,13 @@ export class Item {
    * armor   — 'head' | 'chest' | 'legs' | 'feet' (slot de equipamento)
    * defense — pontos de armadura (cada ponto = -4% de dano, máx. 20)
    * food    — PV recuperados ao comer (clique direito, sobrevivência)
+   * stack   — máximo por slot (64; ferramentas/armaduras usam 1)
    * inCreative — aparece na paleta do criativo? (default: sim)
    * paint   — desenha o ícone 16x16 no contexto 2D
    */
   constructor({ id, name, tool = null, speed = 1, damage = 1, egg = null,
-                armor = null, defense = 0, food = 0, inCreative = true, paint }) {
+                armor = null, defense = 0, food = 0, stack = STACK_MAX,
+                inCreative = true, paint }) {
     this.id = id;
     this.name = name;
     this.tool = tool;
@@ -53,9 +55,16 @@ export class Item {
     this.armor = armor;
     this.defense = defense;
     this.food = food;
+    this.stack = stack;
     this.inCreative = inCreative;
     this.paint = paint;
   }
+}
+
+// Limite de stack de qualquer id (blocos sempre 64).
+export function stackMax(id) {
+  if (isBlockId(id)) return STACK_MAX;
+  return itemRegistry.get(id)?.stack ?? STACK_MAX;
 }
 
 // --- pintores de ícones (pixel art 16x16) ---
@@ -168,6 +177,19 @@ function paintFeather(ctx) {
   for (let i = 0; i < 4; i++) ctx.fillRect(4 - Math.floor(i / 2), 9 + i, 2, 1);
 }
 
+function paintFlintSteel(ctx) {
+  ctx.fillStyle = 'rgb(55,60,70)';        // sílex
+  ctx.fillRect(3, 3, 5, 5);
+  ctx.fillRect(2, 4, 2, 3);
+  ctx.fillStyle = 'rgb(200,200,205)';     // arco de aço
+  ctx.fillRect(8, 7, 6, 2);
+  ctx.fillRect(7, 9, 2, 4);
+  ctx.fillRect(8, 12, 6, 2);
+  ctx.fillStyle = 'rgb(255,220,90)';      // faísca
+  ctx.fillRect(9, 4, 2, 2);
+  ctx.fillRect(11, 2, 1, 1);
+}
+
 function paintString(ctx) {
   ctx.fillStyle = 'rgb(220,220,220)';
   ctx.fillRect(3, 3, 2, 4);
@@ -255,6 +277,8 @@ reg(new Item({ id: ITEM_ID.LEATHER, name: 'Couro', paint: paintMeat('rgb(150,95,
 reg(new Item({ id: ITEM_ID.FEATHER, name: 'Pena', paint: paintFeather }));
 reg(new Item({ id: ITEM_ID.ROTTEN_FLESH, name: 'Carne Podre', food: 2, paint: paintMeat('rgb(130,140,60)', 'rgb(90,100,40)') }));
 reg(new Item({ id: ITEM_ID.STRING, name: 'Linha', paint: paintString }));
+reg(new Item({ id: ITEM_ID.FLINT, name: 'Sílex', paint: paintLump('rgb(55,60,70)') }));
+reg(new Item({ id: ITEM_ID.FLINT_AND_STEEL, name: 'Pederneira e Ferro', stack: 1, paint: paintFlintSteel }));
 
 // --- ferramentas e espadas por material ---
 // [sufixo, material da receita, velocidade, dano da espada, cor, ids]
@@ -328,18 +352,19 @@ export function attackDamage(stack) {
 // Stacks
 // ---------------------------------------------------------------------------
 export function addToSlots(slots, id, count) {
+  const max = stackMax(id);
   let remaining = count;
   for (const s of slots) {
     if (remaining <= 0) break;
-    if (s && s.id === id && s.count < STACK_MAX) {
-      const mv = Math.min(STACK_MAX - s.count, remaining);
+    if (s && s.id === id && s.count < max) {
+      const mv = Math.min(max - s.count, remaining);
       s.count += mv;
       remaining -= mv;
     }
   }
   for (let i = 0; i < slots.length && remaining > 0; i++) {
     if (!slots[i]) {
-      const mv = Math.min(STACK_MAX, remaining);
+      const mv = Math.min(max, remaining);
       slots[i] = { id, count: mv };
       remaining -= mv;
     }
@@ -359,14 +384,19 @@ export const RECIPES = [
   { shape: [[P, P], [P, P]], result: [ID.CRAFTING_TABLE, 1] },
   { shape: [[ID.SAND, ID.SAND], [ID.SAND, ID.SAND]], result: [ID.SANDSTONE, 1] },
   { shape: [[C, C, C], [C, _, C], [C, C, C]], result: [ID.FURNACE, 1] },
+  { shapeless: [ITEM_ID.IRON_INGOT, ITEM_ID.FLINT], result: [ITEM_ID.FLINT_AND_STEEL, 1] },
+  // cama: 3 lãs (qualquer cor) sobre 3 tábuas
+  { shape: [[ID.WOOL_WHITE, ID.WOOL_WHITE, ID.WOOL_WHITE], [P, P, P]], result: [ID.BED, 1] },
+  { shape: [[ID.WOOL_RED, ID.WOOL_RED, ID.WOOL_RED], [P, P, P]], result: [ID.BED, 1] },
+  { shape: [[ID.WOOL_BLUE, ID.WOOL_BLUE, ID.WOOL_BLUE], [P, P, P]], result: [ID.BED, 1] },
 ];
 
 // picareta, machado, pá e espada para cada material
 for (const [suffix, mat, speed, swordDmg, color, [pick, axe, shovel, sword]] of TOOL_SETS) {
-  reg(new Item({ id: pick, name: `Picareta de ${suffix}`, tool: 'pickaxe', speed, damage: 2, paint: paintPickaxe(color) }));
-  reg(new Item({ id: axe, name: `Machado de ${suffix}`, tool: 'axe', speed, damage: 3, paint: paintAxe(color) }));
-  reg(new Item({ id: shovel, name: `Pá de ${suffix}`, tool: 'shovel', speed, damage: 2, paint: paintShovel(color) }));
-  reg(new Item({ id: sword, name: `Espada de ${suffix}`, damage: swordDmg, paint: paintSword(color) }));
+  reg(new Item({ id: pick, name: `Picareta de ${suffix}`, tool: 'pickaxe', speed, damage: 2, stack: 1, paint: paintPickaxe(color) }));
+  reg(new Item({ id: axe, name: `Machado de ${suffix}`, tool: 'axe', speed, damage: 3, stack: 1, paint: paintAxe(color) }));
+  reg(new Item({ id: shovel, name: `Pá de ${suffix}`, tool: 'shovel', speed, damage: 2, stack: 1, paint: paintShovel(color) }));
+  reg(new Item({ id: sword, name: `Espada de ${suffix}`, damage: swordDmg, stack: 1, paint: paintSword(color) }));
   const M = mat;
   RECIPES.push(
     { shape: [[M, M, M], [_, S, _], [_, S, _]], result: [pick, 1] },
@@ -381,7 +411,7 @@ for (const [suffix, mat, defs, color, ids] of ARMOR_SETS) {
   ids.forEach((id, i) => {
     reg(new Item({
       id, name: `${ARMOR_LABELS[i]} de ${suffix}`,
-      armor: ARMOR_TYPES[i], defense: defs[i],
+      armor: ARMOR_TYPES[i], defense: defs[i], stack: 1,
       paint: ARMOR_PAINTERS[i](color),
     }));
   });
@@ -487,7 +517,7 @@ export function tickFurnace(f, dt) {
   const input = f.items[0];
   const recipe = input ? SMELTING[input.id] : null;
   const out = f.items[2];
-  const canSmelt = recipe && (!out || (out.id === recipe[0] && out.count + recipe[1] <= STACK_MAX));
+  const canSmelt = recipe && (!out || (out.id === recipe[0] && out.count + recipe[1] <= stackMax(recipe[0])));
 
   if (f.burn > 0) f.burn = Math.max(0, f.burn - dt);
 
@@ -526,3 +556,8 @@ export function tickFurnace(f, dt) {
 // ---------------------------------------------------------------------------
 blockRegistry.get(ID.COAL_ORE).drops = [[ITEM_ID.COAL, 1]];
 blockRegistry.get(ID.DIAMOND_ORE).drops = [[ITEM_ID.DIAMOND, 1]];
+
+// cascalho: 10% de chance de dropar sílex em vez do bloco
+blockRegistry.get(ID.GRAVEL).rollDrops = function () {
+  return Math.random() < 0.1 ? [[ITEM_ID.FLINT, 1]] : [[ID.GRAVEL, 1]];
+};

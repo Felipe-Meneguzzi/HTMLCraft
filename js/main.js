@@ -9,9 +9,9 @@ import { Inventory } from './inventory.js';
 import { EntityManager } from './entities.js';
 import { MobRenderer } from './mobRender.js';
 import { Hand } from './hand.js';
-import { ID, registry } from './blocks.js';
+import { ID, AIR, registry } from './blocks.js';
 import {
-  miningSpeed, attackDamage, isBlockId, itemRegistry,
+  miningSpeed, attackDamage, isBlockId, itemRegistry, ITEM_ID,
   newFurnace, tickFurnace, reduceDamage,
 } from './items.js';
 import { SLOT_COUNT, listSaves, saveGame, loadGame, deleteSave } from './save.js';
@@ -336,6 +336,15 @@ function renderArmorBar() {
   ui.armorBar.innerHTML = html;
 }
 
+// Mensagem transiente no HUD (reusa o elemento do nome do item).
+let toastTimer;
+function toast(msg) {
+  const el = $('item-name');
+  el.textContent = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.textContent = ''; }, 2500);
+}
+
 function flashDamage() {
   ui.flash.classList.add('hit');
   // força reflow para a transição reiniciar mesmo em hits seguidos
@@ -393,6 +402,11 @@ function loop(now) {
 
   if (active && !game.inventory.open) {
     game.player.update(dt);
+    // ficar em cima de fogo machuca (cooldown de dano limita a 2/s)
+    const p0 = game.player.pos;
+    if (game.world.getBlock(Math.floor(p0.x), Math.floor(p0.y + 0.2), Math.floor(p0.z)) === ID.FIRE) {
+      game.player.takeDamage(1);
+    }
   }
 
   // tempo do dia
@@ -451,7 +465,7 @@ function loop(now) {
         dt, (block) => miningSpeed(game.inventory.selectedStack(), block)
       );
       if (res) {
-        for (const [dropId, dropCount] of registry.get(res.id).drops) {
+        for (const [dropId, dropCount] of registry.get(res.id).rollDrops()) {
           game.inventory.addItem(dropId, dropCount);
         }
         onBlockBroken(res);
@@ -573,6 +587,17 @@ document.addEventListener('mousedown', (e) => {
     const hit = game.interaction.target();
     const blockAtHit = hit ? game.world.getBlock(hit.x, hit.y, hit.z) : 0;
 
+    // cama: dormir pula a noite (qualquer modo)
+    if (hit && blockAtHit === ID.BED) {
+      if (daylight() < 0.35) {
+        game.time = 60; // amanhecer — hostis somem sozinhos com a luz
+        toast('Você dormiu até o amanhecer');
+      } else {
+        toast('Você só pode dormir à noite');
+      }
+      return;
+    }
+
     // blocos interativos (sobrevivência)
     if (game.mode === 'survival' && hit) {
       if (blockAtHit === ID.CRAFTING_TABLE) {
@@ -589,6 +614,19 @@ document.addEventListener('mousedown', (e) => {
 
     const stack = game.inventory.selectedStack();
     if (!stack) return;
+
+    // pederneira e ferro: acende fogo na face mirada
+    if (stack.id === ITEM_ID.FLINT_AND_STEEL) {
+      if (hit) {
+        const fx = hit.x + hit.face.x, fy = hit.y + hit.face.y, fz = hit.z + hit.face.z;
+        if (game.world.getBlock(fx, fy, fz) === AIR) {
+          game.world.setBlock(fx, fy, fz, ID.FIRE);
+          game.chunkRenderer.rebuildAt(fx, fz);
+          game.hand.swing();
+        }
+      }
+      return;
+    }
 
     // ovo de spawn
     const item = itemRegistry.get(stack.id);

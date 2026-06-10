@@ -32,6 +32,7 @@ export class World {
     this.heightNoise = new ValueNoise2D(this.seed ^ 0x9E3779B9); // relevo base
     this.mountainNoise = new ValueNoise2D(this.seed ^ 0x85EBCA6B); // picos
     this.maskNoise = new ValueNoise2D(this.seed ^ 0xC2B2AE35);    // onde há montanha/depressão
+    this.biomeNoise = new ValueNoise2D(this.seed ^ 0x5BD1E995);   // desertos
     this.treeNoise = this.seed ^ 0x27D4EB2F;
     this.oreSeed = this.seed ^ 0x165667B1;
   }
@@ -93,6 +94,12 @@ export class World {
     return Math.max(2, Math.min(HEIGHT - 8, Math.floor(h)));
   }
 
+  // Bioma de deserto: regiões grandes definidas por ruído próprio
+  // (~15% do mundo em média, 8-22% conforme a seed).
+  isDesert(x, z) {
+    return this.biomeNoise.fbm(x / 150, z / 150, 3) > 0.66;
+  }
+
   oreAt(wx, y, wz) {
     const r = hash3(wx, y, wz, this.oreSeed);
     if (y < 14 && r < 0.004) return ID.DIAMOND_ORE;
@@ -111,11 +118,18 @@ export class World {
         const wz = cz * CHUNK + lz;
         const h = this.terrainHeight(wx, wz);
         const underWater = h < SEA_LEVEL;
-        const snowy = h > 44;
+        const desert = this.isDesert(wx, wz);
+        const snowy = h > 44 && !desert;
 
         for (let y = 0; y <= h; y++) {
           let id;
           if (y === 0) id = ID.BEDROCK;
+          else if (desert && !underWater) {
+            // deserto: areia na superfície, arenito por baixo
+            if (y < h - 4) id = this.oreAt(wx, y, wz);
+            else if (y < h - 2) id = ID.SANDSTONE;
+            else id = ID.SAND;
+          }
           else if (y < h - 3) id = this.oreAt(wx, y, wz);
           else if (y < h) id = underWater ? ID.SAND : ID.DIRT;
           else { // superfície
@@ -146,6 +160,7 @@ export class World {
         const wx = cx * CHUNK + lx;
         const wz = cz * CHUNK + lz;
         if (hash2(wx, wz, this.treeNoise) > 0.012) continue;
+        if (this.isDesert(wx, wz)) continue; // deserto não tem árvores
 
         const h = this.terrainHeight(wx, wz);
         if (chunk.get(lx, h, lz) !== ID.GRASS) continue;
